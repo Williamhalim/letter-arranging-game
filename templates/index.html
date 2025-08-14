@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Letter Rearranging Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #faf7f2;
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+        }
+        #sentence-list {
+            list-style-type: none;
+            padding: 0;
+        }
+        #sentence-list li {
+            background: #fff;
+            border: 1px solid #ccc;
+            padding: 12px;
+            margin-bottom: 8px;
+            cursor: grab;
+            border-radius: 6px;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 12px;
+            font-weight: bold;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Rearrange the Letter</h1>
+<p>Drag the sentences to form the correct heartfelt letter.</p>
+
+<ul id="sentence-list">
+    {% for sentence in shuffled_sentences %}
+    <li draggable="true">{{ sentence }}</li>
+    {% endfor %}
+</ul>
+
+<button id="submit-btn">Submit</button>
+
+<div id="result"></div>
+
+<script>
+    const list = document.getElementById("sentence-list");
+    let draggedItem = null;
+
+    list.addEventListener("dragstart", (e) => {
+        draggedItem = e.target;
+        e.target.style.opacity = 0.5;
+    });
+
+    list.addEventListener("dragend", (e) => {
+        e.target.style.opacity = "";
+    });
+
+    list.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        const afterElement = getDragAfterElement(list, e.clientY);
+        if (afterElement == null) {
+            list.appendChild(draggedItem);
+        } else {
+            list.insertBefore(draggedItem, afterElement);
+        }
+    });
+
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll("li:not(.dragging)")];
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return { offset: offset, element: child };
+            } else {
+                return closest;
+            }
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    document.getElementById("submit-btn").addEventListener("click", () => {
+        const sentences = Array.from(list.querySelectorAll("li")).map(li => li.textContent);
+        fetch("/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sentences })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.correct) {
+                document.getElementById("result").textContent = "✅ Correct! You rebuilt the letter.";
+                document.getElementById("result").style.color = "green";
+            } else {
+                document.getElementById("result").innerHTML =
+                    "❌ Incorrect.<br>Correct order:<br>" + data.original.join(". ") + ".";
+                document.getElementById("result").style.color = "red";
+            }
+        });
+    });
+</script>
+
+</body>
+</html>
